@@ -1,0 +1,2193 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>土地資產 Dashboard | Single File HTML</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.20.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@5.20.1/dist/maplibre-gl.js"></script>
+  <style>
+    :root {
+      --bg: #0f0b08;
+      --bg-2: #18110c;
+      --panel: rgba(34, 24, 17, 0.78);
+      --panel-2: rgba(47, 33, 22, 0.92);
+      --panel-3: rgba(72, 49, 31, 0.30);
+      --border: rgba(233, 195, 125, 0.16);
+      --border-strong: rgba(233, 195, 125, 0.35);
+      --text: #f7efe6;
+      --muted: #bea78d;
+      --muted-2: #9f8973;
+      --accent: #f0be62;
+      --accent-2: #ffdd9b;
+      --success: #6bd79d;
+      --danger: #ff8f8f;
+      --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+      --radius-xl: 28px;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --space: 24px;
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Noto Sans TC", "Microsoft JhengHei";
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(240, 190, 98, 0.14), transparent 22%),
+        radial-gradient(circle at 100% 0%, rgba(235, 164, 75, 0.10), transparent 28%),
+        linear-gradient(180deg, #120d09 0%, #0f0b08 45%, #0b0806 100%);
+    }
+
+    .noise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.04;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 24px 24px;
+      mix-blend-mode: soft-light;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: minmax(192px, 227px) minmax(0, 1fr);
+      gap: 28px;
+      padding: 24px;
+      max-width: 1800px;
+      margin: 0 auto;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 24px;
+      align-self: start;
+      min-height: calc(100vh - 48px);
+      background: linear-gradient(180deg, rgba(35, 24, 16, 0.92), rgba(23, 16, 11, 0.88));
+      border: 1px solid var(--border);
+      border-radius: 32px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      backdrop-filter: blur(18px);
+    }
+
+    .sidebar-inner {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .main {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-width: 0;
+      padding-bottom: 48px;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(34, 24, 17, 0.84), rgba(24, 17, 12, 0.92));
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+
+    .panel.soft {
+      background: linear-gradient(180deg, rgba(46, 31, 20, 0.75), rgba(28, 20, 14, 0.88));
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 22px 24px 0 24px;
+    }
+
+    .panel-body { padding: 20px 24px 24px 24px; }
+
+    .hero {
+      padding: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -60px;
+      top: -60px;
+      width: 260px;
+      height: 260px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(240, 190, 98, 0.28) 0%, rgba(240, 190, 98, 0.06) 42%, transparent 66%);
+      filter: blur(12px);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-2);
+      background: rgba(240, 190, 98, 0.08);
+      border: 1px solid rgba(240, 190, 98, 0.18);
+    }
+
+    h1, h2, h3, h4, p { margin: 0; }
+    h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.06; letter-spacing: -0.03em; }
+    h2 { font-size: 20px; }
+    h3 { font-size: 16px; }
+
+    .hero p {
+      margin-top: 14px;
+      color: var(--muted);
+      max-width: 78ch;
+      line-height: 1.7;
+      font-size: 15px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: end;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .hero-stat {
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .hero-stat .label, .kpi .label, .tiny-label {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .hero-stat .value { margin-top: 8px; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
+    .hero-stat .sub { margin-top: 4px; color: var(--muted-2); font-size: 12px; }
+
+    .chip-row, .legend-wrap, .action-row, .segmented, .card-grid, .summary-grid, .minimap-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .chip .dot, .legend-dot, .map-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(240, 190, 98, 0.16);
+      flex: 0 0 auto;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .kpi {
+      padding: 20px;
+      min-height: 132px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi::after {
+      content: "";
+      position: absolute;
+      inset: auto -60px -60px auto;
+      width: 120px;
+      height: 120px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(240, 190, 98, 0.16), transparent 60%);
+      pointer-events: none;
+    }
+
+    .kpi .value {
+      margin-top: 10px;
+      font-size: clamp(18px, 1.6vw, 26px);
+      letter-spacing: -0.02em;
+      font-weight: 780;
+      line-height: 1.08;
+    }
+
+    .kpi .sub { margin-top: 10px; color: var(--muted-2); font-size: 13px; line-height: 1.5; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .table-trend-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .brand-icon {
+      width: 56px;
+      height: 56px;
+      display: grid;
+      place-items: center;
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(240, 190, 98, 0.18), rgba(240, 190, 98, 0.04));
+      border: 1px solid rgba(240, 190, 98, 0.22);
+      font-size: 26px;
+    }
+
+    .brand-copy h2 { font-size: 18px; }
+    .brand-copy p { color: var(--muted); margin-top: 6px; line-height: 1.5; font-size: 13px; }
+
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    input[type="text"], select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      outline: none;
+      font: inherit;
+      transition: border-color .18s ease, transform .18s ease;
+    }
+
+    input[type="text"]:focus, select:focus {
+      border-color: rgba(240, 190, 98, 0.42);
+      transform: translateY(-1px);
+    }
+
+    .segmented {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 6px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .segment {
+      cursor: pointer;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 12px;
+      color: var(--muted);
+      background: transparent;
+      font: inherit;
+      font-weight: 600;
+      transition: all .18s ease;
+    }
+
+    .segment.active {
+      color: #1b120c;
+      background: linear-gradient(180deg, #f6cc79, #ebb657);
+      box-shadow: 0 10px 20px rgba(240, 190, 98, 0.20);
+    }
+
+    button.ghost, button.solid, .mini-button {
+      cursor: pointer;
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font: inherit;
+      font-weight: 700;
+      transition: transform .16s ease, box-shadow .16s ease, opacity .16s ease;
+    }
+
+    button.ghost, .mini-button {
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+
+    button.solid {
+      background: linear-gradient(180deg, #f7ce82, #ebb558);
+      color: #1c130d;
+      box-shadow: 0 10px 26px rgba(240, 190, 98, 0.24);
+    }
+
+    button.ghost:hover, button.solid:hover, .mini-button:hover, .segment:hover {
+      transform: translateY(-1px);
+    }
+
+    .summary-card {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .summary-card strong {
+      display: block;
+      margin-top: 6px;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+
+    .muted { color: var(--muted); }
+    .tiny { font-size: 12px; color: var(--muted-2); }
+
+    .donut-layout {
+      display: grid;
+      grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+      gap: 22px;
+      align-items: center;
+    }
+
+    .donut-wrap {
+      position: relative;
+      width: min(240px, 100%);
+      aspect-ratio: 1;
+      margin: 0 auto;
+    }
+
+    .donut {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      position: relative;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06), 0 20px 40px rgba(0,0,0,0.18);
+    }
+
+    .donut::before {
+      content: "";
+      position: absolute;
+      inset: 20%;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(17, 12, 9, 0.98), rgba(25, 18, 13, 0.98));
+      border: 1px solid rgba(255,255,255,0.06);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02);
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 0 18%;
+      z-index: 2;
+    }
+
+    .donut-center strong {
+      display: block;
+      font-size: 22px;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+    }
+
+    .legend-list {
+      display: grid;
+      gap: 10px;
+      max-height: 280px;
+      overflow: auto;
+      padding-right: 6px;
+    }
+
+    .legend-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .legend-dot { width: 12px; height: 12px; box-shadow: none; }
+
+    .table-wrap {
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .table-scroll {
+      overflow: auto;
+      max-height: 540px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 840px;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      white-space: nowrap;
+      font-size: 13px;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: rgba(24, 18, 12, 0.98);
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr:hover td { background: rgba(255,255,255,0.03); }
+    tr.selected td { background: rgba(240,190,98,0.10); }
+    tr.focused td { outline: 1px solid rgba(240,190,98,0.16); outline-offset: -1px; }
+
+    .name-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .name-cell strong { font-size: 14px; }
+    .name-cell span { color: var(--muted-2); font-size: 12px; }
+
+    .checkbox {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .map-shell {
+      display: grid;
+      gap: 18px;
+    }
+
+    .map-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background:
+        radial-gradient(circle at 50% 0%, rgba(240,190,98,0.06), transparent 36%),
+        linear-gradient(180deg, rgba(14,10,7,0.94), rgba(22,16,11,0.98));
+      min-height: 380px;
+    }
+
+    .map-inner {
+      padding: 18px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .map-stage {
+      position: relative;
+      width: 100%;
+      min-height: 300px;
+      border-radius: 18px;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)),
+        linear-gradient(180deg, #110c08 0%, #19120d 100%);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .map-stage svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 300px;
+    }
+
+    .gridline {
+      stroke: rgba(255,255,255,0.06);
+      stroke-width: 1;
+      stroke-dasharray: 4 8;
+    }
+
+    .parcel {
+      stroke: rgba(255, 220, 157, 0.92);
+      stroke-width: 2.4;
+      fill-opacity: 0.72;
+      transition: transform .16s ease, fill-opacity .16s ease, stroke-width .16s ease, filter .16s ease;
+      cursor: pointer;
+      filter: drop-shadow(0 8px 12px rgba(0,0,0,0.24));
+    }
+
+    .parcel:hover {
+      fill-opacity: 0.86;
+      stroke-width: 3.4;
+      filter: drop-shadow(0 12px 18px rgba(240,190,98,0.18));
+    }
+
+    .parcel.selected {
+      stroke: #fff1bf;
+      stroke-width: 4;
+      fill-opacity: 0.96;
+    }
+
+    .parcel.focused {
+      filter: drop-shadow(0 14px 22px rgba(240,190,98,0.22));
+    }
+
+    .map-label {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-width: calc(100% - 36px);
+      pointer-events: none;
+    }
+
+    .map-pill {
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--text);
+      background: rgba(8, 7, 5, 0.68);
+      border: 1px solid rgba(255,255,255,0.08);
+      backdrop-filter: blur(12px);
+    }
+
+    .minimap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .detail-card {
+      display: grid;
+      grid-template-columns: 160px minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .detail-visual {
+      min-height: 160px;
+      border-radius: 18px;
+      overflow: hidden;
+      position: relative;
+      background: linear-gradient(180deg, rgba(240,190,98,0.18), rgba(240,190,98,0.04));
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .detail-visual img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .detail-fallback {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 44px;
+      color: rgba(255,255,255,0.75);
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .detail-metric {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .detail-note {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      line-height: 1.65;
+      color: var(--muted);
+      min-height: 56px;
+    }
+
+    .chart-wrap {
+      border-radius: 22px;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(12,9,7,0.96), rgba(21,15,10,0.98));
+      border: 1px solid rgba(255,255,255,0.06);
+      min-height: 350px;
+    }
+
+    .chart-wrap svg { width: 100%; display: block; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .summary-tile {
+      padding: 18px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .summary-tile strong {
+      display: block;
+      margin-top: 10px;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+
+    .summary-tile span {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted-2);
+      font-size: 13px;
+    }
+
+    .about-grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    details {
+      border-radius: 20px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+
+    summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 16px 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    summary::-webkit-details-marker { display: none; }
+    .details-body { padding: 0 18px 18px 18px; color: var(--muted); line-height: 1.7; }
+    .details-body ul { margin: 0; padding-left: 18px; }
+
+    .empty {
+      min-height: 220px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted-2);
+      padding: 24px;
+    }
+
+    .pill-stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .status-pill {
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(11, 9, 7, 0.90);
+      border: 1px solid rgba(255,255,255,0.10);
+      color: var(--text);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(16px);
+      pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+      z-index: 40;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .mono { font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 1500px) {
+      .metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .workspace-grid { grid-template-columns: 1fr; }
+      .table-trend-grid { grid-template-columns: 1fr; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 1080px) {
+      .app-shell { grid-template-columns: 1fr; padding: 16px; }
+      .sidebar { position: static; min-height: 0; }
+      .two-col, .donut-layout, .detail-card, .minimap-grid, .table-trend-grid { grid-template-columns: 1fr !important; }
+      .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 720px) {
+      .metrics-grid, .summary-grid { grid-template-columns: 1fr; }
+      .hero, .panel-body, .panel-head { padding-left: 18px; padding-right: 18px; }
+      .panel-head { padding-top: 18px; }
+      table { min-width: 720px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="noise"></div>
+  <div class="app-shell">
+    <aside class="sidebar"><div id="sidebarContent" class="sidebar-inner"></div></aside>
+    <main class="main">
+      <section id="heroContent"></section>
+      <section id="metricsContent" class="metrics-grid"></section>
+      <section id="donutsContent" class="two-col"></section>
+      <section id="workspaceContent"></section>
+      <section id="summaryContent"></section>
+      <section id="priceContent"></section>
+      <section id="aboutContent"></section>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const REGION_DATA = {"台灣": [{"name": "瑞興段145地號", "parcel_id": "TW_01", "coords": [[121.456016, 24.995475], [121.455772, 24.995379], [121.455775, 24.995425], [121.455701, 24.995594], [121.455519, 24.995608], [121.45543, 24.995542], [121.455473, 24.995684], [121.455613, 24.995721], [121.455622, 24.995695], [121.455841, 24.995762], [121.456057, 24.995765], [121.456016, 24.995475]], "zone": "住宅用地", "area_sqm": 1029, "unit_price": 160325, "share_kai": 0.284, "unit_price_history": {"2020": 149500, "2021": 150150, "2022": 151053, "2023": 151503, "2024": 158052, "2025": 158079}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "三合院改建", "owner": "家族持分"}, {"name": "瑞興段147地號", "parcel_id": "TW_02", "coords": [[121.456057, 24.995765], [121.456097, 24.995768], [121.456056, 24.995618], [121.456057, 24.995765]], "zone": "住宅用地", "area_sqm": 32.45, "unit_price": 167001, "share_kai": 1, "unit_price_history": {"2020": 149000, "2021": 150000, "2022": 151000, "2023": 158000, "2024": 158900, "2025": 159780}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "合建內畸零地1", "owner": "林實"}, {"name": "瑞興段146地號", "parcel_id": "TW_03", "coords": [[121.456057, 24.995765], [121.456056, 24.995618], [121.456038, 24.99556], [121.45603, 24.99556], [121.456057, 24.995765]], "zone": "住宅用地", "area_sqm": 25.82, "unit_price": 167001, "share_kai": 1, "unit_price_history": {"2020": 149000, "2021": 150000, "2022": 151000, "2023": 158000, "2024": 158900, "2025": 159780}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "合建內畸零地2", "owner": "林實"}, {"name": "瑞興段149地號", "parcel_id": "TW_04", "coords": [[121.456097, 24.995768], [121.45619, 24.995772], [121.456182, 24.995659], [121.45616, 24.995562], [121.456052, 24.995558], [121.456097, 24.995768]], "zone": "公園用地", "area_sqm": 257, "unit_price": 164194, "share_kai": 0, "unit_price_history": {"2020": 149000, "2021": 150000, "2022": 151000, "2023": 158000, "2024": 158900, "2025": 159780}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "官司中", "owner": "林實"}, {"name": "板院段231地號", "parcel_id": "TW_05", "coords": [[121.459637, 24.988234], [121.459791, 24.988192], [121.459775, 24.988148], [121.459698, 24.988164], [121.459637, 24.988234]], "zone": "住宅用地", "area_sqm": 74.61, "unit_price": 662565, "share_kai": 0.3, "unit_price_history": {"2020": 600000, "2021": 605000, "2022": 610000, "2023": 620000, "2024": 630000, "2025": 662565}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "青雲路店面1。", "owner": "林阿彩"}, {"name": "板院段232地號", "parcel_id": "TW_06", "coords": [[121.459698, 24.988164], [121.459759, 24.988075], [121.459775, 24.988148], [121.459698, 24.988164]], "zone": "住宅用地", "area_sqm": 31.04, "unit_price": 662565, "share_kai": 0.3, "unit_price_history": {"2020": 600000, "2021": 605000, "2022": 610000, "2023": 620000, "2024": 630000, "2025": 662565}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Taipei_Main_Station.jpg/200px-Taipei_Main_Station.jpg", "note": "青雲路店面2。", "owner": "林集集"}, {"name": "柑林段670地號", "parcel_id": "TW_07", "coords": [[121.449661, 24.977264], [121.449723, 24.977303], [121.449705, 24.977218], [121.449606, 24.977171], [121.449661, 24.977264]], "zone": "公園用地", "area_sqm": 61.53, "unit_price": 9800, "share_kai": 0.02, "unit_price_history": {"2020": 7800, "2021": 8100, "2022": 8300, "2023": 8700, "2024": 9000, "2025": 9800}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "繼承至林日高。", "owner": "林實"}, {"name": "草嶺段195地號", "parcel_id": "TW_08", "coords": [[121.30915, 24.867924], [121.309166, 24.868], [121.309435, 24.868206], [121.309464, 24.868189], [121.309757, 24.868389], [121.309799, 24.868496], [121.309917, 24.868644], [121.310156, 24.868649], [121.310156, 24.868567], [121.310212, 24.868537], [121.310221, 24.868476], [121.310339, 24.868413], [121.309845, 24.868109], [121.309888, 24.868046], [121.309944, 24.868077], [121.310017, 24.867958], [121.309985, 24.867934], [121.309689, 24.867946], [121.309542, 24.868036], [121.309386, 24.868], [121.309279, 24.867927], [121.309258, 24.86789], [121.30915, 24.867924]], "zone": "農牧用地", "area_sqm": 4036, "unit_price": 1600, "share_kai": 0.02, "unit_price_history": {"2020": 1300, "2021": 1300, "2022": 1400, "2023": 1450, "2024": 1500, "2025": 1600}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "繼承至林德民。", "owner": "林實"}, {"name": "草嶺段196地號", "parcel_id": "TW_09", "coords": [[121.310339, 24.868413], [121.309845, 24.868109], [121.309888, 24.868046], [121.309944, 24.868077], [121.310017, 24.867958], [121.310443, 24.868309], [121.31039, 24.868386], [121.310339, 24.868413]], "zone": "農牧用地", "area_sqm": 1174, "unit_price": 1600, "share_kai": 0.02, "unit_price_history": {"2020": 1300, "2021": 1300, "2022": 1400, "2023": 1450, "2024": 1500, "2025": 1600}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "繼承至林德民。", "owner": "林實"}, {"name": "府中段890地號", "parcel_id": "TW_10", "coords": [[121.455752, 25.011488], [121.455815, 25.011503], [121.455717, 25.011158], [121.455694, 25.011277], [121.455752, 25.011488]], "zone": "古蹟用地", "area_sqm": 181, "unit_price": 131000, "share_kai": 0.3, "unit_price_history": {"2020": 117000, "2021": 120000, "2022": 121000, "2023": 124000, "2024": 128000, "2025": 131000}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "舊財團法人大觀書社。", "owner": "林德民"}, {"name": "萬隆074地號", "parcel_id": "TW_11", "coords": [[121.537128, 25.01014], [121.537114, 25.010174], [121.537134, 25.010182], [121.53714, 25.010145]], "zone": "商業用地", "area_sqm": 8, "unit_price": 471000, "share_kai": 0.0013, "unit_price_history": {"2020": 420000, "2021": 430000, "2022": 450000, "2023": 453000, "2024": 460000, "2025": 471000}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "萬隆段一小段074地號。", "owner": "林阿彩"}, {"name": "祥和段61地號", "parcel_id": "TW_12", "coords": [[121.512525, 24.974365], [121.51243, 24.974368], [121.512308, 24.974323], [121.512103, 24.974292], [121.511879, 24.9745], [121.512104, 24.974634], [121.512088, 24.974752], [121.512245, 24.974832]], "zone": "水利用地", "area_sqm": 2162.87, "unit_price": 2800, "share_kai": 0.0013, "unit_price_history": {"2020": 2200, "2021": 2400, "2022": 2500, "2023": 2550, "2024": 2700, "2025": 2800}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "祥和段61地號", "owner": "林阿彩"}, {"name": "祥和段69地號", "parcel_id": "TW_13", "coords": [[121.511884, 24.97428], [121.511824, 24.974397], [121.511814, 24.974449], [121.511879, 24.9745], [121.5121, 24.974292]], "zone": "工業用地", "area_sqm": 151.44, "unit_price": 6800, "share_kai": 0.0013, "unit_price_history": {"2020": 5600, "2021": 5700, "2022": 5750, "2023": 5800, "2024": 6500, "2025": 6800}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "祥和段69地號", "owner": "林阿彩"}, {"name": "祥和段70地號", "parcel_id": "TW_14", "coords": [[121.512126, 24.974292], [121.512116, 24.974196], [121.511887, 24.974264], [121.511884, 24.97428]], "zone": "工業用地", "area_sqm": 360.77, "unit_price": 6800, "share_kai": 0.0013, "unit_price_history": {"2020": 5600, "2021": 5700, "2022": 5750, "2023": 5800, "2024": 6500, "2025": 6800}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "祥和段70地號", "owner": "林阿彩"}, {"name": "安和段291地號", "parcel_id": "TW_15", "coords": [[121.514218, 24.974501], [121.514231, 24.974434], [121.514078, 24.974344], [121.51407, 24.974374], [121.514144, 24.974432], [121.514112, 24.974474]], "zone": "工業用地", "area_sqm": 117.07, "unit_price": 83800, "share_kai": 0.0055, "unit_price_history": {"2020": 73000, "2021": 74000, "2022": 75000, "2023": 78000, "2024": 80000, "2025": 83800}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "安和段291地號", "owner": "林阿彩"}, {"name": "安和段291-1地號", "parcel_id": "TW_16", "coords": [[121.514231, 24.974434], [121.514238, 24.974411], [121.514088, 24.974312], [121.514078, 24.974344]], "zone": "工業用地", "area_sqm": 59.38, "unit_price": 5400, "share_kai": 0.0055, "unit_price_history": {"2020": 4500, "2021": 4700, "2022": 4800, "2023": 4900, "2024": 5050, "2025": 5400}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "安和段291-1地號", "owner": "林阿彩"}, {"name": "安和段292地號", "parcel_id": "TW_17", "coords": [[121.514241, 24.974412], [121.514253, 24.974413], [121.514283, 24.974359], [121.514242, 24.974337], [121.514237, 24.9743], [121.514091, 24.974311]], "zone": "工業用地", "area_sqm": 118.92, "unit_price": 5400, "share_kai": 0.0055, "unit_price_history": {"2020": 4500, "2021": 4700, "2022": 4800, "2023": 4900, "2024": 5050, "2025": 5400}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "安和段292地號", "owner": "林阿彩"}, {"name": "興安家", "parcel_id": "TW_18", "coords": [[121.542908, 25.056383], [121.542904, 25.056321], [121.542807, 25.056293], [121.542807, 25.056383]], "zone": "住宅用地", "area_sqm": 111, "unit_price": 257125, "share_kai": 1, "unit_price_history": {"2020": 210000, "2021": 215000, "2022": 220000, "2023": 230000, "2024": 250000, "2025": 257125}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "興安家", "owner": "陳東龍"}, {"name": "安和段220地號", "parcel_id": "TW_19", "coords": [[121.513958, 24.975754], [121.513977, 24.97577], [121.514047, 24.975747], [121.514051, 24.975707], [121.514001, 24.975692], [121.513988, 24.975659], [121.513957, 24.975647], [121.513946, 24.975701]], "zone": "保護區", "area_sqm": 89, "unit_price": 5500, "share_kai": 0.0069, "unit_price_history": {"2020": 4500, "2021": 4700, "2022": 4800, "2023": 5000, "2024": 5150, "2025": 5500}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "安和段220地號", "owner": "林阿彩"}, {"name": "安和段222地號", "parcel_id": "TW_20", "coords": [[121.513988, 24.975659], [121.513996, 24.975634], [121.513966, 24.97561], [121.513957, 24.975647]], "zone": "道路用地", "area_sqm": 13.49, "unit_price": 83800, "share_kai": 0.0069, "unit_price_history": {"2020": 75000, "2021": 76000, "2022": 77000, "2023": 79000, "2024": 81000, "2025": 83800}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "安和段222地號", "owner": "林阿彩"}, {"name": "中義段3-2地號", "parcel_id": "TW_21", "coords": [[121.745852, 25.132431], [121.745883, 25.132408], [121.745606, 25.132003], [121.745871, 25.131856], [121.745857, 25.131834], [121.745655, 25.131942], [121.745387, 25.131557], [121.74536, 25.131574], [121.745612, 25.131952], [121.745565, 25.131992]], "zone": "商業用地", "area_sqm": 413, "unit_price": 137040, "share_kai": 0.0027, "unit_price_history": {"2020": 127000, "2021": 128000, "2022": 131000, "2023": 134110, "2024": 137040, "2025": 138290}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "中義段3-2地號", "owner": "林阿彩"}, {"name": "福祿段406地號", "parcel_id": "TW_22", "coords": [[121.761914, 25.12818], [121.762148, 25.128063], [121.762169, 25.128096], [121.762266, 25.128053], [121.762378, 25.128045], [121.762446, 25.128011], [121.76248, 25.127974], [121.762335, 25.127961]], "zone": "道路用地", "area_sqm": 266, "unit_price": 82700, "share_kai": 0.0027, "unit_price_history": {"2020": 77000, "2021": 77500, "2022": 78000, "2023": 81400, "2024": 82700, "2025": 84000}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "福祿段406地號", "owner": "林阿彩"}, {"name": "立農段410地號", "parcel_id": "VV_01", "coords": [[121.507703, 25.115165], [121.507634, 25.115343], [121.507713, 25.115367], [121.507752, 25.115249], [121.507779, 25.115203]], "zone": "住宅用地", "area_sqm": 162, "unit_price": 142175, "share_kai": 0, "unit_price_history": {"2020": 129000, "2021": 131000, "2022": 133000, "2023": 134000, "2024": 137500, "2025": 140000}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "老婆家", "owner": "老婆家"}, {"name": "富安段275-1地號", "parcel_id": "VV_02", "coords": [[121.485574, 25.111537], [121.485713, 25.111602], [121.485973, 25.11058], [121.485842, 25.11057]], "zone": "保護區", "area_sqm": 1649, "unit_price": 87000, "share_kai": 0, "unit_price_history": {"2020": 75000, "2021": 76000, "2022": 77000, "2023": 78000, "2024": 80000, "2025": 82000}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "岳父土地", "owner": "岳父土地"}, {"name": "米倉段1002地號", "parcel_id": "VV_03", "coords": [[121.437321, 25.156518], [121.437462, 25.156573], [121.437532, 25.156385], [121.437511, 25.156374], [121.4375, 25.156347]], "zone": "保護區", "area_sqm": 230.1, "unit_price": 5600, "share_kai": 0, "unit_price_history": {"2020": 5200, "2021": 5300, "2022": 5400, "2023": 5450, "2024": 5500, "2025": 5550}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "老婆土地", "owner": "老婆土地"}], "加拿大": [{"name": "6578", "parcel_id": "CA_01", "coords": [[-122.968285, 49.221098], [-122.968076, 49.221102], [-122.968081, 49.220712], [-122.968293, 49.22072]], "zone": "住宅用地", "area_sqm": 888.37, "unit_price": 75981, "share_kai": 0.25, "unit_price_history": {"2020": 65500, "2021": 69000, "2022": 73000, "2023": 72500, "2024": 73000, "2025": 75000}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "移民祖厝", "owner": "林集集"}], "美國": [{"name": "35417", "parcel_id": "US_01", "coords": [[-97.453962, 26.323582], [-97.45391, 26.323871], [-97.453813, 26.324133], [-97.453703, 26.324146], [-97.453828, 26.323543]], "zone": "住宅用地", "area_sqm": 932.9, "unit_price": 7331, "share_kai": 0.25, "unit_price_history": {"2020": 7200, "2021": 7400, "2022": 7500, "2023": 7600, "2024": 7650, "2025": 7720}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "美國祖厝", "owner": "林實"}, {"name": "36134", "parcel_id": "US_02", "coords": [[-97.441933, 26.330086], [-97.441783, 26.330246], [-97.441367, 26.329973], [-97.441493, 26.329825]], "zone": "住宅用地", "area_sqm": 1180.3, "unit_price": 7731, "share_kai": 0.25, "unit_price_history": {"2020": 7200, "2021": 7400, "2022": 7500, "2023": 7600, "2024": 7650, "2025": 7720}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "美國倉庫", "owner": "美國公司"}, {"name": "Pond_8.9", "parcel_id": "US_03", "coords": [[-97.432901, 26.331516], [-97.430581, 26.331379], [-97.430773, 26.329504], [-97.433031, 26.329634]], "zone": "農牧用地", "area_sqm": 53763.32, "unit_price": 57, "share_kai": 0.25, "unit_price_history": {"2020": 54, "2021": 53, "2022": 54, "2023": 55, "2024": 56, "2025": 56}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "池塘", "owner": "美國公司"}, {"name": "Pond_57.58", "parcel_id": "US_04", "coords": [[-97.438275, 26.3261], [-97.436041, 26.325999], [-97.436175, 26.324161], [-97.438389, 26.324297]], "zone": "農牧用地", "area_sqm": 50304, "unit_price": 57, "share_kai": 0.25, "unit_price_history": {"2020": 54, "2021": 53, "2022": 54, "2023": 55, "2024": 56, "2025": 56}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "池塘", "owner": "美國公司"}, {"name": "Pond_65.81.82", "parcel_id": "US_05", "coords": [[-97.441055, 26.319638], [-97.43885, 26.319534], [-97.438896, 26.318564], [-97.436469, 26.318424], [-97.436588, 26.317651], [-97.441204, 26.317812]], "zone": "農牧用地", "area_sqm": 73419, "unit_price": 57, "share_kai": 0.25, "unit_price_history": {"2020": 54, "2021": 53, "2022": 54, "2023": 55, "2024": 56, "2025": 56}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "池塘", "owner": "美國公司"}, {"name": "Pond_124.47.48", "parcel_id": "US_06", "coords": [[-97.436545, 26.316618], [-97.431911, 26.31633], [-97.431835, 26.315488], [-97.434156, 26.315449], [-97.434218, 26.314426], [-97.436664, 26.314669]], "zone": "農牧用地", "area_sqm": 77455, "unit_price": 57, "share_kai": 0.25, "unit_price_history": {"2020": 54, "2021": 53, "2022": 54, "2023": 55, "2024": 56, "2025": 56}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "池塘", "owner": "美國公司"}, {"name": "Pond_20.21.44", "parcel_id": "US_07", "coords": [[-97.436297, 26.319377], [-97.434159, 26.319319], [-97.433834, 26.320172], [-97.431323, 26.319997], [-97.431589, 26.318172], [-97.436469, 26.318424]], "zone": "農牧用地", "area_sqm": 74362, "unit_price": 57, "share_kai": 0.25, "unit_price_history": {"2020": 54, "2021": 53, "2022": 54, "2023": 55, "2024": 56, "2025": 56}, "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Taipei101.jpg/200px-Taipei101.jpg", "note": "池塘", "owner": "美國公司"}]};
+    const ABOUT_SECTIONS = [{"title": "融合來源", "body": "這個版本把原本的 Streamlit 介面結構、工具模組邏輯、土地資料，以及中英 README 的系統說明整合成一個單一 HTML 檔，方便你直接預覽、丟到靜態網站，或交給設計/工程端再延伸。"}, {"title": "保留的核心功能", "items": ["區域資產 / 全球資產模式切換", "台灣 / 加拿大 / 美國資料切換與彙總", "分區面積 / 分區總值甜甜圈圖", "土地清單、勾選多筆比較、單價趨勢圖", "地號多邊形地圖視覺化（SVG 版）", "2020–2025 價格整理表與年/月增值分析", "KAI / VVN 家庭持分摘要"]}, {"title": "這次升級的前端方向", "items": ["改為單頁原生前端，不依賴 Streamlit 執行", "深色精品 dashboard 風格，偏 Claude / 金融面板質感", "單檔部署：HTML + CSS + JS + 資料全部內嵌", "用向量圖與 CSS 呈現地圖、趨勢圖與統計卡片", "加入搜尋、分區篩選、所有權人篩選與 CSV 匯出"]}];
+
+    const ZONE_COLORS = {
+      "住宅用地": "#f5d64d",
+      "公園用地": "#55d28f",
+      "商業用地": "#ff8f72",
+      "道路用地": "#c9c9c9",
+      "工業用地": "#9f6a3f",
+      "水利用地": "#58b9ff",
+      "未使用地": "#ffffff",
+      "保護區": "#2f8f4e",
+      "古蹟用地": "#c15555",
+      "農牧用地": "#93e26d",
+      "未分類": "#8a7c70",
+    };
+
+    const YEARS = [2020, 2021, 2022, 2023, 2024, 2025];
+
+    const state = {
+      mode: '區域資產',
+      region: '台灣',
+      search: '',
+      zone: '全部',
+      owner: '全部',
+      selected: new Set(),
+      focusPid: null,
+      fixedY: true,
+      mapStyle: 'dark',
+      mapReady: false,
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]);
+    }
+
+    function toNumber(x) {
+      if (typeof x === 'number' && Number.isFinite(x)) return x;
+      if (typeof x === 'string') {
+        const s = x.replace(/,/g, '').trim();
+        if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+      }
+      return 0;
+    }
+
+    function normalizeHistory(hist, latest) {
+      const out = {};
+      if (hist && typeof hist === 'object') {
+        Object.entries(hist).forEach(([key, value]) => {
+          const year = Number(key);
+          const num = toNumber(value);
+          if (Number.isFinite(year) && Number.isFinite(num)) out[year] = num;
+        });
+      }
+      let last = toNumber(latest);
+      YEARS.forEach((year) => {
+        if (!(year in out) && Number.isFinite(last)) out[year] = last;
+        last = year in out ? out[year] : last;
+      });
+      return Object.fromEntries(Object.entries(out).sort((a, b) => Number(a[0]) - Number(b[0])));
+    }
+
+    function closePolygon(coords) {
+      if (!Array.isArray(coords) || !coords.length) return [];
+      const first = coords[0];
+      const last = coords[coords.length - 1];
+      if (first[0] === last[0] && first[1] === last[1]) return coords;
+      return [...coords, first];
+    }
+
+    function sanitizeLands(lands, regionKey) {
+      return (lands || []).map((land) => {
+        const area = toNumber(land.area_sqm);
+        const unitPrice = toNumber(land.unit_price);
+        const shareKai = toNumber(land.share_kai);
+        const totalPrice = area * unitPrice;
+        return {
+          ...land,
+          region: regionKey,
+          coords: closePolygon(land.coords || []),
+          area_sqm: area,
+          unit_price: unitPrice,
+          share_kai: shareKai,
+          unit_price_history: normalizeHistory(land.unit_price_history || {}, unitPrice),
+          _total_price: totalPrice,
+          _color: ZONE_COLORS[land.zone] || ZONE_COLORS['未分類'],
+        };
+      });
+    }
+
+    function getRegionLands(regionKey) {
+      return sanitizeLands(REGION_DATA[regionKey] || [], regionKey);
+    }
+
+    function getGlobalLands() {
+      return Object.keys(REGION_DATA).flatMap((regionKey) => getRegionLands(regionKey));
+    }
+
+    function getModeLands() {
+      return state.mode === '區域資產' ? getRegionLands(state.region) : getGlobalLands();
+    }
+
+    function getAllModeOwners() {
+      return uniqueSorted(getModeLands().map((land) => land.owner).filter(Boolean));
+    }
+
+    function getAllModeZones() {
+      return uniqueSorted(getModeLands().map((land) => land.zone).filter(Boolean));
+    }
+
+    function uniqueSorted(items) {
+      return [...new Set(items)].sort((a, b) => String(a).localeCompare(String(b), 'zh-Hant'));
+    }
+
+    function syncSelection() {
+      const modeLands = getModeLands();
+      const valid = new Set(modeLands.map((land) => land.parcel_id));
+      state.selected = new Set([...state.selected].filter((pid) => valid.has(pid)));
+      if (state.focusPid && !valid.has(state.focusPid)) state.focusPid = null;
+
+      const zones = new Set(modeLands.map((land) => land.zone).filter(Boolean));
+      const owners = new Set(modeLands.map((land) => land.owner).filter(Boolean));
+      if (state.zone !== '全部' && !zones.has(state.zone)) state.zone = '全部';
+      if (state.owner !== '全部' && !owners.has(state.owner)) state.owner = '全部';
+    }
+
+    function getVisibleLands() {
+      let lands = getModeLands();
+      const keyword = state.search.trim().toLowerCase();
+      if (keyword) {
+        lands = lands.filter((land) => [land.name, land.parcel_id, land.owner, land.note, land.region, land.zone]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(keyword));
+      }
+      if (state.zone !== '全部') lands = lands.filter((land) => land.zone === state.zone);
+      if (state.owner !== '全部') lands = lands.filter((land) => land.owner === state.owner);
+      return lands;
+    }
+
+    function getLandByPid(pid) {
+      return getModeLands().find((land) => land.parcel_id === pid) || null;
+    }
+
+    function getFocusedLand(visibleLands) {
+      if (state.focusPid) {
+        const found = getLandByPid(state.focusPid);
+        if (found) return found;
+      }
+      for (const pid of state.selected) {
+        const found = getLandByPid(pid);
+        if (found) return found;
+      }
+      return visibleLands[0] || getModeLands()[0] || null;
+    }
+
+    function getSeriesForChart(visibleLands) {
+      const byPid = new Map(getModeLands().map((land) => [land.parcel_id, land]));
+      const selected = [...state.selected].map((pid) => byPid.get(pid)).filter(Boolean);
+      if (selected.length) return selected;
+      return visibleLands[0] ? [visibleLands[0]] : [];
+    }
+
+    function sum(list, pick) {
+      return list.reduce((acc, item) => acc + (pick(item) || 0), 0);
+    }
+
+    function computeKaiShareTotal(lands) {
+      return Math.round(sum(lands, (land) => land._total_price * land.share_kai));
+    }
+
+    function computeVVNTotal() {
+      const targets = new Set(['VV_01', 'VV_02', 'VV_03']);
+      const lands = getRegionLands('台灣');
+      return Math.round(sum(lands.filter((land) => targets.has(String(land.parcel_id).trim())), (land) => land._total_price));
+    }
+
+    function summarizeRegion(regionKey) {
+      const lands = getRegionLands(regionKey);
+      let totalYearly = 0;
+      let totalMonthly = 0;
+      lands.forEach((land) => {
+        const first = land.unit_price_history[2020];
+        const last = land.unit_price_history[2025];
+        if (!land.area_sqm || !land.share_kai || first == null || last == null) return;
+        const totalIncreaseValue = (last - first) * land.area_sqm * land.share_kai;
+        const avgYearly = totalIncreaseValue / 5;
+        totalYearly += avgYearly;
+        totalMonthly += avgYearly / 12;
+      });
+      return { yearly: Math.round(totalYearly), monthly: Math.round(totalMonthly) };
+    }
+
+    function summarizeVisibleGrowth(lands) {
+      const rows = buildPriceRows(lands);
+      return {
+        yearly: Math.round(sum(rows, (row) => row['平均增值/年'])),
+        monthly: Math.round(sum(rows, (row) => row['平均增值/月'])),
+      };
+    }
+
+    function weightedAverageUnitPrice(lands) {
+      const totalArea = sum(lands, (land) => land.area_sqm);
+      if (!totalArea) return 0;
+      return Math.round(sum(lands, (land) => land.area_sqm * land.unit_price) / totalArea);
+    }
+
+    function zoneAggregates(lands) {
+      const areaByZone = {};
+      const totalByZone = {};
+      lands.forEach((land) => {
+        const zone = land.zone || '未分類';
+        areaByZone[zone] = (areaByZone[zone] || 0) + land.area_sqm;
+        totalByZone[zone] = (totalByZone[zone] || 0) + land._total_price;
+      });
+      return { areaByZone, totalByZone };
+    }
+
+    function safePct(a, b) {
+      return a ? Number((((b - a) / a) * 100).toFixed(2)) : 0;
+    }
+
+    function buildPriceRows(lands) {
+      const rows = [];
+      lands.forEach((land) => {
+        const hist = land.unit_price_history || {};
+        if (!hist || !land.area_sqm) return;
+        const row = {
+          '地區': land.region,
+          '名稱': land.name,
+          '編號': land.parcel_id,
+        };
+        let prev = hist[2020];
+        for (let year = 2021; year <= 2025; year += 1) {
+          const cur = hist[year];
+          row[String(year)] = cur != null && prev != null ? safePct(prev, cur) : 0;
+          prev = cur;
+        }
+        const first = hist[2020];
+        const last = hist[2025];
+        if (first != null && last != null) {
+          const totalIncreaseRate = safePct(first, last);
+          const totalIncreaseValue = (last - first) * land.area_sqm * land.share_kai;
+          row['總增值%數'] = totalIncreaseRate;
+          row['總增值金額'] = Math.round(totalIncreaseValue);
+          row['平均增值/年'] = Math.round(totalIncreaseValue / 5);
+          row['平均增值/月'] = Math.round(totalIncreaseValue / 60);
+        } else {
+          row['總增值%數'] = 0;
+          row['總增值金額'] = 0;
+          row['平均增值/年'] = 0;
+          row['平均增值/月'] = 0;
+        }
+        rows.push(row);
+      });
+      return rows.sort((a, b) => b['總增值金額'] - a['總增值金額']);
+    }
+
+    function formatNumber(value, decimals = 0) {
+      return Number(value || 0).toLocaleString('zh-TW', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      });
+    }
+
+    function formatCurrency(value) {
+      return '$ ' + formatNumber(Math.round(value));
+    }
+
+    function formatPct(value) {
+      const sign = value > 0 ? '+' : '';
+      return sign + formatNumber(value, 2) + '%';
+    }
+
+    function niceCeil(value) {
+      if (!value || value <= 0) return 1;
+      const exp = Math.floor(Math.log10(value));
+      const base = Math.pow(10, exp);
+      const normalized = value / base;
+      let nice;
+      if (normalized <= 1) nice = 1;
+      else if (normalized <= 2) nice = 2;
+      else if (normalized <= 5) nice = 5;
+      else nice = 10;
+      return nice * base;
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.remove('show'), 1800);
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      if (mode === '區域資產' && !REGION_DATA[state.region]) state.region = '台灣';
+      syncSelection();
+      render();
+    }
+
+    function setRegion(region) {
+      state.region = region;
+      syncSelection();
+      render();
+    }
+
+    function updateSearch(value) {
+      state.search = value;
+      render();
+    }
+
+    function setZoneFilter(value) {
+      state.zone = value;
+      render();
+    }
+
+    function setOwnerFilter(value) {
+      state.owner = value;
+      render();
+    }
+
+    function toggleFixedY() {
+      state.fixedY = !state.fixedY;
+      render();
+    }
+
+    function clearSelection() {
+      state.selected = new Set();
+      state.focusPid = null;
+      render();
+      showToast('已清除勾選');
+    }
+
+    function focusLand(pid) {
+      state.focusPid = pid;
+      render();
+    }
+
+    function toggleSelection(pid, forceValue) {
+      const next = new Set(state.selected);
+      const willSelect = forceValue == null ? !next.has(pid) : !!forceValue;
+      if (willSelect) next.add(pid); else next.delete(pid);
+      state.selected = next;
+      state.focusPid = pid;
+      render();
+    }
+
+    function buildGradient(entries) {
+      if (!entries.length) return 'conic-gradient(#3a2a20 0deg, #3a2a20 360deg)';
+      let current = 0;
+      const total = entries.reduce((acc, entry) => acc + entry.value, 0) || 1;
+      const pieces = entries.map((entry) => {
+        const start = current / total * 360;
+        current += entry.value;
+        const end = current / total * 360;
+        return `${entry.color} ${start}deg ${end}deg`;
+      });
+      return `conic-gradient(${pieces.join(', ')})`;
+    }
+
+    function renderSidebar(modeLands, visibleLands) {
+      const totalAsset = sum(visibleLands, (land) => land._total_price);
+      const totalArea = sum(visibleLands, (land) => land.area_sqm);
+      const kaiAsset = computeKaiShareTotal(visibleLands);
+      const owners = ['全部', ...getAllModeOwners()];
+      const zones = ['全部', ...getAllModeZones()];
+      const sidebar = document.getElementById('sidebarContent');
+
+      sidebar.innerHTML = `
+        <div class="sidebar-brand">
+          <div class="brand-icon">🏞️</div>
+          <div class="brand-copy">
+            <h2>土地資產 Dashboard</h2>
+            <p>單一 HTML 檔，融合原本的 Streamlit 結構、資料計算與地號視覺化邏輯。</p>
+          </div>
+        </div>
+
+        <div class="chip-row">
+          <div class="chip"><span class="dot"></span>Single File</div>
+          <div class="chip"><span class="dot"></span>Interactive</div>
+          <div class="chip"><span class="dot"></span>Deploy Anywhere</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <label>資料模式</label>
+          <div class="segmented">
+            <button class="segment ${state.mode === '區域資產' ? 'active' : ''}" onclick="setMode('區域資產')">區域資產</button>
+            <button class="segment ${state.mode === '全球資產' ? 'active' : ''}" onclick="setMode('全球資產')">全球資產</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>選擇地區</label>
+          <select onchange="setRegion(this.value)" ${state.mode === '全球資產' ? 'disabled' : ''}>
+            ${Object.keys(REGION_DATA).map((region) => `<option value="${escapeHtml(region)}" ${region === state.region ? 'selected' : ''}>${escapeHtml(region)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="field">
+          <label>搜尋土地 / 地號 / 備註</label>
+          <input type="text" value="${escapeHtml(state.search)}" oninput="updateSearch(this.value)" placeholder="例如：TW_01、林阿彩、池塘" />
+        </div>
+
+        <div class="field">
+          <label>分區篩選</label>
+          <select onchange="setZoneFilter(this.value)">
+            ${zones.map((zone) => `<option value="${escapeHtml(zone)}" ${zone === state.zone ? 'selected' : ''}>${escapeHtml(zone)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="field">
+          <label>所有權人</label>
+          <select onchange="setOwnerFilter(this.value)">
+            ${owners.map((owner) => `<option value="${escapeHtml(owner)}" ${owner === state.owner ? 'selected' : ''}>${escapeHtml(owner)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="action-row">
+          <button class="solid" onclick="exportPriceCsv()">匯出價格表 CSV</button>
+          <button class="ghost" onclick="clearSelection()">清除勾選</button>
+          <button class="ghost" onclick="toggleFixedY()">${state.fixedY ? '固定 Y 軸：開' : '固定 Y 軸：關'}</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="summary-card">
+          <div class="tiny-label">目前檢視</div>
+          <strong>${formatCurrency(totalAsset)}</strong>
+          <div class="tiny">${formatNumber(visibleLands.length)} / ${formatNumber(modeLands.length)} 筆土地，總面積 ${formatNumber(totalArea, 0)} m²</div>
+        </div>
+
+        <div class="summary-card">
+          <div class="tiny-label">KAI 持分資產</div>
+          <strong>${formatCurrency(kaiAsset)}</strong>
+          <div class="tiny">依照 area × unit price × share_kai 計算</div>
+        </div>
+
+        <div class="summary-card">
+          <div class="tiny-label">VVN 家族土地</div>
+          <strong>${formatCurrency(computeVVNTotal())}</strong>
+          <div class="tiny">固定採台灣資料中 VV_01～VV_03 合計</div>
+        </div>
+
+        <div class="summary-card">
+          <div class="tiny-label">互動提示</div>
+          <div class="tiny">表格勾選多筆後，趨勢圖會同步比較；右側地圖點擊地塊也會同步聚焦明細。</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="summary-card">
+          <div class="tiny-label">融合來源</div>
+          <div class="pill-stack">
+            <span class="status-pill">app.py</span>
+            <span class="status-pill">utils.py</span>
+            <span class="status-pill">land_data.py</span>
+            <span class="status-pill">README_chinese.py</span>
+            <span class="status-pill">README_ENG.py</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHero(visibleLands) {
+      const totalAsset = sum(visibleLands, (land) => land._total_price);
+      const totalArea = sum(visibleLands, (land) => land.area_sqm);
+      const kaiAsset = computeKaiShareTotal(visibleLands);
+      const growth = summarizeVisibleGrowth(visibleLands);
+      const hero = document.getElementById('heroContent');
+      hero.innerHTML = `
+        <div class="panel hero">
+          <div class="hero-grid">
+            <div>
+              <div class="eyebrow">Premium single-page dashboard</div>
+              <h1>金水投資</h1>
+              <p>
+                目前模式是 <strong>${escapeHtml(state.mode)}</strong>${state.mode === '區域資產' ? `，地區為 <strong>${escapeHtml(state.region)}</strong>` : '，顯示三地整體資產'}。
+                這個版本保留原始三層結構與計算邏輯，並加入更細的篩選、向量地圖、精品卡片與單檔部署能力。
+              </p>
+              <div class="chip-row" style="margin-top:16px;">
+                <div class="chip"><span class="dot"></span>${escapeHtml(state.mode)}</div>
+                <div class="chip"><span class="dot"></span>${formatNumber(visibleLands.length)} 筆土地</div>
+                <div class="chip"><span class="dot"></span>${formatNumber(new Set(visibleLands.map((land) => land.zone)).size)} 個分區</div>
+                <div class="chip"><span class="dot"></span>搜尋 / 篩選 / 匯出</div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMetrics(visibleLands) {
+      const totalAsset = sum(visibleLands, (land) => land._total_price);
+      const totalArea = sum(visibleLands, (land) => land.area_sqm);
+      const kaiAsset = computeKaiShareTotal(visibleLands);
+      const growth = summarizeVisibleGrowth(visibleLands);
+      const weighted = weightedAverageUnitPrice(visibleLands);
+      const metrics = [
+        {
+          label: '顯示資產總值',
+          value: formatCurrency(totalAsset),
+          sub: '目前篩選結果的土地總值',
+        },
+        {
+          label: '顯示總面積',
+          value: `${formatNumber(totalArea, 0)} m²`,
+          sub: `${(totalArea / 10000).toFixed(2)} 公頃`,
+        },
+        {
+          label: 'KAI 持分',
+          value: formatCurrency(kaiAsset),
+          sub: '顯示中的 share_kai 持分資產',
+        },
+        {
+          label: '加權平均單價',
+          value: `${formatNumber(weighted, 0)} /m²`,
+          sub: '以面積加權後的平均單價',
+        },
+        {
+          label: '平均增值 / 年',
+          value: formatCurrency(growth.yearly),
+          sub: `平均增值 / 月 ${formatCurrency(growth.monthly)}`,
+        },
+        {
+          label: '資料概況',
+          value: `${formatNumber(visibleLands.length)} 筆`,
+          sub: `${formatNumber(new Set(visibleLands.map((land) => land.owner)).size)} 位所有權人 / ${formatNumber(new Set(visibleLands.map((land) => land.zone)).size)} 個分區`,
+        },
+      ];
+
+      const container = document.getElementById('metricsContent');
+      container.innerHTML = metrics.map((metric) => `
+        <div class="panel kpi">
+          <div class="label">${escapeHtml(metric.label)}</div>
+          <div class="value mono">${metric.value}</div>
+          <div class="sub">${escapeHtml(metric.sub)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderDonutCard(title, subtitle, entries, centerMain, centerSub) {
+      const total = entries.reduce((acc, entry) => acc + entry.value, 0);
+      const filled = total > 0 ? entries : [{ label: '無資料', value: 1, color: '#3a2a20' }];
+      const gradient = buildGradient(filled.map((entry) => ({ value: entry.value, color: entry.color })));
+      return `
+        <div class="panel soft">
+          <div class="panel-head">
+            <div>
+              <h2>${escapeHtml(title)}</h2>
+              <div class="tiny" style="margin-top:6px;">${escapeHtml(subtitle)}</div>
+            </div>
+            <div class="chip"><span class="dot"></span>${formatNumber(entries.length)} 個分區</div>
+          </div>
+          <div class="panel-body">
+            <div class="donut-layout">
+              <div class="donut-wrap">
+                <div class="donut" style="background:${gradient};"></div>
+                <div class="donut-center">
+                  <div>
+                    <div class="tiny-label">總計</div>
+                    <strong class="mono">${centerMain}</strong>
+                    <div class="tiny">${escapeHtml(centerSub)}</div>
+                  </div>
+                </div>
+              </div>
+              <div class="legend-list">
+                ${entries.length ? entries.map((entry) => `
+                  <div class="legend-item">
+                    <span class="legend-dot" style="background:${entry.color};"></span>
+                    <div>
+                      <div>${escapeHtml(entry.label)}</div>
+                      <div class="tiny">${formatNumber(entry.share, 1)}%</div>
+                    </div>
+                    <div class="mono">${entry.display}</div>
+                  </div>
+                `).join('') : '<div class="empty">目前無可顯示資料</div>'}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDonuts(visibleLands) {
+      const { areaByZone, totalByZone } = zoneAggregates(visibleLands);
+      const totalArea = sum(visibleLands, (land) => land.area_sqm) || 1;
+      const totalValue = sum(visibleLands, (land) => land._total_price) || 1;
+      const areaEntries = Object.entries(areaByZone)
+        .map(([label, value]) => ({
+          label,
+          value,
+          share: value / totalArea * 100,
+          color: ZONE_COLORS[label] || ZONE_COLORS['未分類'],
+          display: `${formatNumber(value, 0)} m²`,
+        }))
+        .sort((a, b) => b.value - a.value);
+      const totalEntries = Object.entries(totalByZone)
+        .map(([label, value]) => ({
+          label,
+          value,
+          share: value / totalValue * 100,
+          color: ZONE_COLORS[label] || ZONE_COLORS['未分類'],
+          display: formatCurrency(value),
+        }))
+        .sort((a, b) => b.value - a.value);
+      const container = document.getElementById('donutsContent');
+      container.innerHTML = [
+        renderDonutCard('分區 × 面積比例', '對應原本的 zoning pie chart（面積）', areaEntries, `${formatNumber(sum(visibleLands, (land) => land.area_sqm), 0)} m²`, '總面積視圖'),
+        renderDonutCard('分區 × 總值比例', '對應原本的 zoning pie chart（總價）', totalEntries, formatCurrency(sum(visibleLands, (land) => land._total_price)), '總值視圖'),
+      ].join('');
+    }
+
+    function renderLandTable(visibleLands, focusedLand) {
+      const rows = visibleLands.map((land) => {
+        const selected = state.selected.has(land.parcel_id);
+        const focused = focusedLand && focusedLand.parcel_id === land.parcel_id;
+        const shareValue = land._total_price * land.share_kai;
+        return `
+          <tr class="${selected ? 'selected' : ''} ${focused ? 'focused' : ''}" onclick="focusLand('${escapeHtml(land.parcel_id)}')">
+            <td><input class="checkbox" type="checkbox" ${selected ? 'checked' : ''} onclick="event.stopPropagation(); toggleSelection('${escapeHtml(land.parcel_id)}', this.checked)" /></td>
+            <td>
+              <div class="name-cell">
+                <strong>${escapeHtml(land.name)}</strong>
+                <span>${escapeHtml(land.parcel_id)}${state.mode === '全球資產' ? ` · ${escapeHtml(land.region)}` : ''}</span>
+              </div>
+            </td>
+            <td>${escapeHtml(land.zone || '')}</td>
+            <td class="mono">${formatNumber(land.area_sqm, 0)}</td>
+            <td class="mono">${formatNumber(land.unit_price, 0)}</td>
+            <td class="mono">${formatCurrency(land._total_price)}</td>
+            <td class="mono">${formatNumber(land.share_kai, 4)}</td>
+            <td class="mono">${formatCurrency(shareValue)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>土地清單</h2>
+              <div class="tiny" style="margin-top:6px;">勾選多筆後，下方趨勢圖會同步比較。</div>
+            </div>
+            <div class="chip"><span class="dot"></span>${formatNumber(visibleLands.length)} 筆顯示中</div>
+          </div>
+          <div class="panel-body">
+            <div class="table-wrap">
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>選</th>
+                      <th>名稱 / 編號</th>
+                      <th>分區</th>
+                      <th>m²</th>
+                      <th>元/m²</th>
+                      <th>總價</th>
+                      <th>KAI持分</th>
+                      <th>持分價格</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rows || `<tr><td colspan="8"><div class="empty">目前篩選後沒有土地資料。</div></td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTrendChart(visibleLands) {
+      const series = getSeriesForChart(visibleLands);
+      const palette = ['#f5d64d', '#58b9ff', '#ff8f72', '#6bd79d', '#e58eff', '#ffdd9b', '#a8df67'];
+      const chartWidth = 900;
+      const chartHeight = 360;
+      const pad = { top: 28, right: 24, bottom: 42, left: 78 };
+      const plotWidth = chartWidth - pad.left - pad.right;
+      const plotHeight = chartHeight - pad.top - pad.bottom;
+      const allValues = series.flatMap((land) => YEARS.map((year) => land.unit_price_history[year]).filter((value) => value != null));
+      const maxValue = allValues.length ? Math.max(...allValues) : 1;
+      const minValue = allValues.length ? Math.min(...allValues) : 0;
+      const yMin = state.fixedY ? 0 : Math.max(0, Math.floor(minValue * 0.92));
+      const yMax = state.fixedY ? Math.max(500000, niceCeil(maxValue * 1.08)) : niceCeil(maxValue * 1.08);
+      const yTicks = 4;
+      const gridLines = [];
+      const x = (year) => pad.left + ((year - YEARS[0]) / (YEARS[YEARS.length - 1] - YEARS[0] || 1)) * plotWidth;
+      const y = (value) => pad.top + plotHeight - ((value - yMin) / (yMax - yMin || 1)) * plotHeight;
+
+      for (let i = 0; i <= yTicks; i += 1) {
+        const value = yMin + (i / yTicks) * (yMax - yMin);
+        const yy = y(value);
+        gridLines.push(`<line x1="${pad.left}" y1="${yy}" x2="${chartWidth - pad.right}" y2="${yy}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 8" />`);
+        gridLines.push(`<text x="${pad.left - 12}" y="${yy + 4}" fill="#bea78d" font-size="12" text-anchor="end">${formatNumber(value, 0)}</text>`);
+      }
+
+      const xLabels = YEARS.map((year) => `
+        <g>
+          <line x1="${x(year)}" y1="${pad.top}" x2="${x(year)}" y2="${chartHeight - pad.bottom}" stroke="rgba(255,255,255,0.03)" />
+          <text x="${x(year)}" y="${chartHeight - 14}" fill="#bea78d" font-size="12" text-anchor="middle">${year}</text>
+        </g>
+      `).join('');
+
+      const paths = series.map((land, index) => {
+        const color = palette[index % palette.length];
+        const points = YEARS.map((year) => [x(year), y(land.unit_price_history[year])]);
+        const d = points.map((point, i) => `${i === 0 ? 'M' : 'L'} ${point[0]} ${point[1]}`).join(' ');
+        const circles = points.map((point, i) => `
+          <g>
+            <circle cx="${point[0]}" cy="${point[1]}" r="4.8" fill="${color}" stroke="#110c08" stroke-width="2">
+              <title>${land.name} · ${YEARS[i]} · ${formatNumber(land.unit_price_history[YEARS[i]], 0)} 元/m²</title>
+            </circle>
+          </g>
+        `).join('');
+        return `
+          <g>
+            <path d="${d}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+            ${circles}
+          </g>
+        `;
+      }).join('');
+
+      const legend = series.map((land, index) => `
+        <div class="chip"><span class="dot" style="background:${palette[index % palette.length]}; box-shadow:none;"></span>${escapeHtml(land.name)}</div>
+      `).join('');
+
+      return `
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>單價趨勢</h2>
+              <div class="tiny" style="margin-top:6px;">${series.length ? (state.selected.size ? '多筆土地比較' : '未勾選時顯示第一筆資料') : '目前無可繪製資料'}</div>
+            </div>
+            <div class="chip"><span class="dot"></span>${state.fixedY ? '固定 Y 軸' : '動態 Y 軸'}</div>
+          </div>
+          <div class="panel-body">
+            <div class="legend-wrap" style="margin-bottom:16px;">${legend || '<div class="chip">無資料</div>'}</div>
+            <div class="chart-wrap">
+              ${series.length ? `
+                <svg viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-label="單價趨勢圖">
+                  <rect x="0" y="0" width="${chartWidth}" height="${chartHeight}" fill="url(#chartFade)" rx="24" />
+                  <defs>
+                    <linearGradient id="chartFade" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#140e0a" />
+                      <stop offset="100%" stop-color="#1b130d" />
+                    </linearGradient>
+                  </defs>
+                  ${gridLines.join('')}
+                  ${xLabels}
+                  <line x1="${pad.left}" y1="${chartHeight - pad.bottom}" x2="${chartWidth - pad.right}" y2="${chartHeight - pad.bottom}" stroke="rgba(255,255,255,0.16)" />
+                  <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${chartHeight - pad.bottom}" stroke="rgba(255,255,255,0.16)" />
+                  ${paths}
+                </svg>
+              ` : '<div class="empty">目前沒有可繪製的價格歷史資料。</div>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function projectPolygons(lands, width, height, padding) {
+      const coords = lands.flatMap((land) => land.coords || []);
+      if (!coords.length) return { projected: [], bounds: null };
+      const lons = coords.map((pair) => pair[0]);
+      const lats = coords.map((pair) => pair[1]);
+      const minLon = Math.min(...lons);
+      const maxLon = Math.max(...lons);
+      const minLat = Math.min(...lats);
+      const maxLat = Math.max(...lats);
+      const lonRange = Math.max(maxLon - minLon, 0.000001);
+      const latRange = Math.max(maxLat - minLat, 0.000001);
+      const scale = Math.min((width - padding * 2) / lonRange, (height - padding * 2) / latRange);
+      const xOffset = (width - lonRange * scale) / 2 - minLon * scale;
+      const yOffset = (height - latRange * scale) / 2 + maxLat * scale;
+      const project = ([lon, lat]) => [lon * scale + xOffset, -lat * scale + yOffset];
+      const projected = lands.map((land) => ({
+        land,
+        points: (land.coords || []).map(project),
+      }));
+      return { projected, bounds: { minLon, maxLon, minLat, maxLat } };
+    }
+
+    function polygonPath(points) {
+      if (!points.length) return '';
+      return points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point[0].toFixed(2)} ${point[1].toFixed(2)}`).join(' ') + ' Z';
+    }
+
+    function regionSvg(lands, regionLabel, size = 'large') {
+      if (!lands.length) return `<div class="empty">${escapeHtml(regionLabel)} 目前沒有符合篩選的地塊。</div>`;
+      const width = size === 'mini' ? 360 : 900;
+      const height = size === 'mini' ? 220 : 420;
+      const padding = size === 'mini' ? 24 : 34;
+      const { projected } = projectPolygons(lands, width, height, padding);
+      const paths = projected.map(({ land, points }) => {
+        const selected = state.selected.has(land.parcel_id);
+        const focused = state.focusPid === land.parcel_id;
+        return `
+          <path
+            d="${polygonPath(points)}"
+            fill="${land._color}"
+            class="parcel ${selected ? 'selected' : ''} ${focused ? 'focused' : ''}"
+            onclick="toggleSelection('${escapeHtml(land.parcel_id)}')"
+          >
+            <title>${land.name} · ${land.parcel_id} · ${land.zone} · ${formatCurrency(land._total_price)}</title>
+          </path>
+        `;
+      }).join('');
+
+      const verticals = Array.from({ length: 6 }).map((_, index) => {
+        const x = 40 + (index / 5) * (width - 80);
+        return `<line class="gridline" x1="${x}" y1="20" x2="${x}" y2="${height - 20}" />`;
+      }).join('');
+      const horizontals = Array.from({ length: 5 }).map((_, index) => {
+        const y = 20 + (index / 4) * (height - 40);
+        return `<line class="gridline" x1="20" y1="${y}" x2="${width - 20}" y2="${y}" />`;
+      }).join('');
+
+      return `
+        <div class="map-stage">
+          <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(regionLabel)} 地圖">
+            <defs>
+              <radialGradient id="mapGlow-${escapeHtml(regionLabel)}" cx="50%" cy="10%" r="70%">
+                <stop offset="0%" stop-color="rgba(240,190,98,0.08)" />
+                <stop offset="100%" stop-color="rgba(240,190,98,0)" />
+              </radialGradient>
+            </defs>
+            <rect x="0" y="0" width="${width}" height="${height}" fill="url(#mapGlow-${escapeHtml(regionLabel)})" />
+            ${verticals}
+            ${horizontals}
+            ${paths}
+          </svg>
+          <div class="map-label">
+            <span class="map-pill">${escapeHtml(regionLabel)}</span>
+            <span class="map-pill">${formatNumber(lands.length)} 筆地塊</span>
+            <span class="map-pill">點擊可勾選 / 聚焦</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function getMapStyleLabel(styleKey) {
+      return ({ dark: '深色底圖', street: '街道底圖', satellite: '衛星底圖' }[styleKey] || '底圖');
+    }
+
+    function buildRasterStyle(styleKey) {
+      const styles = {
+        dark: {
+          version: 8,
+          sources: {
+            rasterTiles: {
+              type: 'raster',
+              tiles: ['https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'],
+              tileSize: 256,
+              attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+            }
+          },
+          layers: [{ id: 'basemap', type: 'raster', source: 'rasterTiles' }]
+        },
+        street: {
+          version: 8,
+          sources: {
+            rasterTiles: {
+              type: 'raster',
+              tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+              tileSize: 256,
+              attribution: '&copy; OpenStreetMap contributors'
+            }
+          },
+          layers: [{ id: 'basemap', type: 'raster', source: 'rasterTiles' }]
+        },
+        satellite: {
+          version: 8,
+          sources: {
+            rasterTiles: {
+              type: 'raster',
+              tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+              tileSize: 256,
+              attribution: 'Tiles &copy; Esri'
+            }
+          },
+          layers: [{ id: 'basemap', type: 'raster', source: 'rasterTiles' }]
+        }
+      };
+      return styles[styleKey] || styles.dark;
+    }
+
+    function setMapStyle(styleKey) {
+      state.mapStyle = styleKey;
+      render();
+    }
+
+    function featureCollectionFromLands(lands) {
+      return {
+        type: 'FeatureCollection',
+        features: lands.filter((land) => Array.isArray(land.coords) && land.coords.length >= 3).map((land) => ({
+          type: 'Feature',
+          properties: {
+            parcel_id: land.parcel_id,
+            name: land.name,
+            region: land.region,
+            zone: land.zone,
+            owner: land.owner,
+            note: land.note || '',
+            area_sqm: land.area_sqm,
+            unit_price: land.unit_price,
+            total_price: land._total_price,
+            share_kai: land.share_kai,
+            color: land._color,
+            photo: land.photo || ''
+          },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [land.coords]
+          }
+        }))
+      };
+    }
+
+    function computeBounds(lands) {
+      const pts = lands.flatMap((land) => land.coords || []);
+      if (!pts.length) return null;
+      let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+      pts.forEach(([lon, lat]) => {
+        if (lon < minLon) minLon = lon;
+        if (lon > maxLon) maxLon = lon;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+      });
+      return [[minLon, minLat], [maxLon, maxLat]];
+    }
+
+    function updateMapSelectionStyles(map) {
+      if (!map || !map.getLayer('parcels-fill')) return;
+      const selectedIds = [...state.selected];
+      map.setFilter('parcels-selected-line', ['in', ['get', 'parcel_id'], ['literal', selectedIds.length ? selectedIds : ['__none__']]]);
+      map.setFilter('parcels-focused-line', ['==', ['get', 'parcel_id'], state.focusPid || '__none__']);
+    }
+
+    function bindParcelInteractions(map) {
+      const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '320px' });
+      map.on('mouseenter', 'parcels-fill', (e) => {
+        map.getCanvas().style.cursor = 'pointer';
+        const feature = e.features && e.features[0];
+        if (!feature) return;
+        const p = feature.properties || {};
+        const coords = e.lngLat;
+        const photoHtml = p.photo ? `<img src="${escapeHtml(p.photo)}" alt="${escapeHtml(p.name)}" style="width:100%; max-height:120px; object-fit:cover; border-radius:10px; margin-bottom:8px;" />` : '';
+        popup.setLngLat(coords).setHTML(`
+          <div style="min-width:220px; color:#20160f; font-family:Inter,system-ui,sans-serif;">
+            ${photoHtml}
+            <div style="font-weight:800; font-size:14px; margin-bottom:4px;">${escapeHtml(p.name || '')}</div>
+            <div style="font-size:12px; opacity:.8; margin-bottom:8px;">${escapeHtml(p.parcel_id || '')} · ${escapeHtml(p.region || '')}</div>
+            <div style="font-size:12px; line-height:1.55;">
+              分區：${escapeHtml(p.zone || '')}<br>
+              所有人：${escapeHtml(p.owner || '')}<br>
+              面積：${formatNumber(Number(p.area_sqm || 0), 0)} m²<br>
+              總價：${formatCurrency(Number(p.total_price || 0))}
+            </div>
+          </div>
+        `).addTo(map);
+      });
+      map.on('mouseleave', 'parcels-fill', () => {
+        map.getCanvas().style.cursor = '';
+        popup.remove();
+      });
+      map.on('click', 'parcels-fill', (e) => {
+        const feature = e.features && e.features[0];
+        if (!feature) return;
+        const pid = feature.properties && feature.properties.parcel_id;
+        if (!pid) return;
+        toggleSelection(pid);
+      });
+    }
+
+    function buildMap(mapId, lands, options = {}) {
+      const container = document.getElementById(mapId);
+      if (!container || typeof maplibregl === 'undefined') return;
+      if (!lands.length) {
+        container.innerHTML = `<div class="empty">目前沒有符合篩選的地塊。</div>`;
+        return;
+      }
+      const map = new maplibregl.Map({
+        container: mapId,
+        style: buildRasterStyle(state.mapStyle),
+        center: [121.495877, 25.047978],
+        zoom: options.global ? 1.5 : 12,
+        attributionControl: true
+      });
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+      map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'metric' }));
+      map.on('load', () => {
+        const fc = featureCollectionFromLands(lands);
+        map.addSource('parcels', { type: 'geojson', data: fc });
+        map.addLayer({
+          id: 'parcels-fill',
+          type: 'fill',
+          source: 'parcels',
+          paint: {
+            'fill-color': ['coalesce', ['get', 'color'], '#f0be62'],
+            'fill-opacity': [
+              'case',
+              ['==', ['get', 'parcel_id'], state.focusPid || ''], 0.65,
+              0.42
+            ]
+          }
+        });
+        map.addLayer({
+          id: 'parcels-line',
+          type: 'line',
+          source: 'parcels',
+          paint: {
+            'line-color': '#f4d08c',
+            'line-width': 2.2,
+            'line-opacity': 0.9
+          }
+        });
+        map.addLayer({
+          id: 'parcels-selected-line',
+          type: 'line',
+          source: 'parcels',
+          filter: ['==', ['get', 'parcel_id'], '__none__'],
+          paint: {
+            'line-color': '#fff2bf',
+            'line-width': 4.5
+          }
+        });
+        map.addLayer({
+          id: 'parcels-focused-line',
+          type: 'line',
+          source: 'parcels',
+          filter: ['==', ['get', 'parcel_id'], '__none__'],
+          paint: {
+            'line-color': '#58b9ff',
+            'line-width': 5.5
+          }
+        });
+        bindParcelInteractions(map);
+        updateMapSelectionStyles(map);
+        const bounds = computeBounds(lands);
+        if (bounds) {
+          map.fitBounds(bounds, { padding: 40, duration: 0, maxZoom: options.global ? 13 : 16 });
+        }
+      });
+    }
+
+    function initMaps(visibleLands) {
+      if (state.mode === '全球資產') {
+        buildMap('mainMap', visibleLands, { global: true });
+      } else {
+        buildMap('mainMap', visibleLands, { global: false });
+      }
+    }
+
+    function renderMapPanel(visibleLands) {
+      const focusedLand = getFocusedLand(visibleLands);
+      const mapTitle = state.mode === '全球資產' ? '全球資產地圖' : `${state.region} 地圖`;
+      const mapSub = state.mode === '全球資產'
+        ? '以真實網路底圖顯示全球可視地塊，並自動縮放到目前篩選結果。'
+        : '以真實網路底圖顯示目前地區地塊，可直接縮放、平移與點擊。';
+      return `
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>${escapeHtml(mapTitle)}</h2>
+              <div class="tiny" style="margin-top:6px;">${escapeHtml(mapSub)}</div>
+            </div>
+            <div class="chip"><span class="dot"></span>${getMapStyleLabel(state.mapStyle)}</div>
+          </div>
+          <div class="panel-body">
+            <div class="action-row" style="margin-bottom:14px;">
+              <button class="${state.mapStyle === 'dark' ? 'solid' : 'ghost'}" onclick="setMapStyle('dark')">深色</button>
+              <button class="${state.mapStyle === 'street' ? 'solid' : 'ghost'}" onclick="setMapStyle('street')">街道</button>
+              <button class="${state.mapStyle === 'satellite' ? 'solid' : 'ghost'}" onclick="setMapStyle('satellite')">衛星</button>
+            </div>
+            <div class="map-card">
+              <div class="map-inner">
+                <div id="mainMap" class="map-stage" style="min-height:420px;"></div>
+              </div>
+            </div>
+            ${focusedLand ? `<div class="tiny" style="margin-top:10px;">目前聚焦：${escapeHtml(focusedLand.name)} (${escapeHtml(focusedLand.parcel_id)})</div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+function renderDetailPanel(focusedLand) {
+      if (!focusedLand) {
+        return `
+          <div class="panel">
+            <div class="panel-head"><h2>土地明細</h2></div>
+            <div class="panel-body"><div class="empty">目前沒有可顯示的土地明細。</div></div>
+          </div>
+        `;
+      }
+
+      const totalIncrease = (focusedLand.unit_price_history[2025] - focusedLand.unit_price_history[2020]) * focusedLand.area_sqm * focusedLand.share_kai;
+      const shareValue = focusedLand._total_price * focusedLand.share_kai;
+      const chips = [focusedLand.region, focusedLand.zone, focusedLand.owner].filter(Boolean)
+        .map((item) => `<span class="status-pill">${escapeHtml(item)}</span>`).join('');
+
+      return `
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>土地明細</h2>
+              <div class="tiny" style="margin-top:6px;">目前聚焦：${escapeHtml(focusedLand.parcel_id)}</div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="detail-card">
+              <div class="detail-visual">
+                ${focusedLand.photo ? `<img src="${escapeHtml(focusedLand.photo)}" alt="${escapeHtml(focusedLand.name)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';" />` : ''}
+                <div class="detail-fallback" ${focusedLand.photo ? 'style="display:none;"' : ''}>🏡</div>
+              </div>
+              <div>
+                <h2>${escapeHtml(focusedLand.name)}</h2>
+                <div class="tiny" style="margin-top:6px;">${escapeHtml(focusedLand.parcel_id)}</div>
+                <div class="pill-stack">${chips}</div>
+                <div class="detail-grid">
+                  <div class="detail-metric">
+                    <div class="tiny-label">面積</div>
+                    <strong class="mono">${formatNumber(focusedLand.area_sqm, 0)} m²</strong>
+                  </div>
+                  <div class="detail-metric">
+                    <div class="tiny-label">單價</div>
+                    <strong class="mono">${formatNumber(focusedLand.unit_price, 0)} /m²</strong>
+                  </div>
+                  <div class="detail-metric">
+                    <div class="tiny-label">總價</div>
+                    <strong class="mono">${formatCurrency(focusedLand._total_price)}</strong>
+                  </div>
+                  <div class="detail-metric">
+                    <div class="tiny-label">KAI 持分值</div>
+                    <strong class="mono">${formatCurrency(shareValue)}</strong>
+                  </div>
+                  <div class="detail-metric">
+                    <div class="tiny-label">2020→2025 增值</div>
+                    <strong class="mono">${formatCurrency(totalIncrease)}</strong>
+                  </div>
+                  <div class="detail-metric">
+                    <div class="tiny-label">價格變化</div>
+                    <strong class="mono">${formatPct(safePct(focusedLand.unit_price_history[2020], focusedLand.unit_price_history[2025]))}</strong>
+                  </div>
+                </div>
+                <div class="detail-note">${escapeHtml(focusedLand.note || '尚未填寫備註。')}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWorkspace(visibleLands) {
+      const focusedLand = getFocusedLand(visibleLands);
+      const container = document.getElementById('workspaceContent');
+      container.innerHTML = `
+        <div class="workspace-grid">
+          ${renderMapPanel(visibleLands)}
+          ${renderDetailPanel(focusedLand)}
+          <div class="table-trend-grid">
+            ${renderLandTable(visibleLands, focusedLand)}
+            ${renderTrendChart(visibleLands)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSummaryAndPrice(visibleLands) {
+      const tw = summarizeRegion('台灣');
+      const ca = summarizeRegion('加拿大');
+      const us = summarizeRegion('美國');
+      const global = { yearly: tw.yearly + ca.yearly + us.yearly, monthly: tw.monthly + ca.monthly + us.monthly };
+      const priceRows = buildPriceRows(visibleLands);
+      const summary = document.getElementById('summaryContent');
+      summary.innerHTML = `
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>價格整理總覽（2020–2025）</h2>
+              <div class="tiny" style="margin-top:6px;">延續原本股市看盤風格的彙總區塊。</div>
+            </div>
+            <div class="chip"><span class="dot"></span>依 KAI 持分計算</div>
+          </div>
+          <div class="panel-body">
+            <div class="summary-grid">
+              <div class="summary-tile">
+                <div class="tiny-label">台灣房地</div>
+                <strong class="mono">${formatCurrency(tw.yearly)} / 年</strong>
+                <span>${formatCurrency(tw.monthly)} / 月</span>
+              </div>
+              <div class="summary-tile">
+                <div class="tiny-label">加拿大房地</div>
+                <strong class="mono">${formatCurrency(ca.yearly)} / 年</strong>
+                <span>${formatCurrency(ca.monthly)} / 月</span>
+              </div>
+              <div class="summary-tile">
+                <div class="tiny-label">美國房地</div>
+                <strong class="mono">${formatCurrency(us.yearly)} / 年</strong>
+                <span>${formatCurrency(us.monthly)} / 月</span>
+              </div>
+              <div class="summary-tile">
+                <div class="tiny-label">全球房地</div>
+                <strong class="mono">${formatCurrency(global.yearly)} / 年</strong>
+                <span>${formatCurrency(global.monthly)} / 月</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const price = document.getElementById('priceContent');
+      const headerRegion = state.mode === '全球資產' ? '<th>地區</th>' : '';
+      const regionCell = (row) => state.mode === '全球資產' ? `<td>${escapeHtml(row['地區'])}</td>` : '';
+      price.innerHTML = `
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>價格整理表</h2>
+              <div class="tiny" style="margin-top:6px;">目前依篩選結果顯示 ${formatNumber(priceRows.length)} 筆；可匯出 CSV。</div>
+            </div>
+            <div class="chip"><span class="dot"></span>${state.mode}</div>
+          </div>
+          <div class="panel-body">
+            <div class="table-wrap">
+              <div class="table-scroll" style="max-height:520px;">
+                <table>
+                  <thead>
+                    <tr>
+                      ${headerRegion}
+                      <th>名稱</th>
+                      <th>編號</th>
+                      <th>2021</th>
+                      <th>2022</th>
+                      <th>2023</th>
+                      <th>2024</th>
+                      <th>2025</th>
+                      <th>總增值%數</th>
+                      <th>總增值金額</th>
+                      <th>平均增值/年</th>
+                      <th>平均增值/月</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${priceRows.map((row) => `
+                      <tr>
+                        ${regionCell(row)}
+                        <td>${escapeHtml(row['名稱'])}</td>
+                        <td>${escapeHtml(row['編號'])}</td>
+                        <td class="mono">${formatPct(row['2021'])}</td>
+                        <td class="mono">${formatPct(row['2022'])}</td>
+                        <td class="mono">${formatPct(row['2023'])}</td>
+                        <td class="mono">${formatPct(row['2024'])}</td>
+                        <td class="mono">${formatPct(row['2025'])}</td>
+                        <td class="mono">${formatPct(row['總增值%數'])}</td>
+                        <td class="mono">${formatCurrency(row['總增值金額'])}</td>
+                        <td class="mono">${formatCurrency(row['平均增值/年'])}</td>
+                        <td class="mono">${formatCurrency(row['平均增值/月'])}</td>
+                      </tr>
+                    `).join('') || `<tr><td colspan="${state.mode === '全球資產' ? 12 : 11}"><div class="empty">目前沒有符合條件的價格資料。</div></td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAbout() {
+      const about = document.getElementById('aboutContent');
+      about.innerHTML = `
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>說明與融合紀錄</h2>
+              <div class="tiny" style="margin-top:6px;">把原本多個 Python 檔的功能，整理成單檔 HTML 的設計筆記。</div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="about-grid">
+              ${ABOUT_SECTIONS.map((section, index) => `
+                <details ${index === 0 ? 'open' : ''}>
+                  <summary>${escapeHtml(section.title)} <span class="tiny">展開</span></summary>
+                  <div class="details-body">
+                    ${section.body ? `<p>${escapeHtml(section.body)}</p>` : ''}
+                    ${section.items ? `<ul>${section.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
+                  </div>
+                </details>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      syncSelection();
+      const modeLands = getModeLands();
+      const visibleLands = getVisibleLands();
+      renderSidebar(modeLands, visibleLands);
+      renderHero(visibleLands);
+      renderMetrics(visibleLands);
+      renderDonuts(visibleLands);
+      renderWorkspace(visibleLands);
+      renderSummaryAndPrice(visibleLands);
+      renderAbout();
+      initMaps(visibleLands);
+    }
+
+    function exportPriceCsv() {
+      const rows = buildPriceRows(getVisibleLands());
+      if (!rows.length) {
+        showToast('目前沒有可匯出的價格資料');
+        return;
+      }
+      const headers = state.mode === '全球資產'
+        ? ['地區', '名稱', '編號', '2021', '2022', '2023', '2024', '2025', '總增值%數', '總增值金額', '平均增值/年', '平均增值/月']
+        : ['名稱', '編號', '2021', '2022', '2023', '2024', '2025', '總增值%數', '總增值金額', '平均增值/年', '平均增值/月'];
+      const csv = [headers.join(',')].concat(rows.map((row) => headers.map((header) => {
+        const value = row[header];
+        if (typeof value === 'number') return String(value);
+        return '"' + String(value ?? '').replace(/"/g, '""') + '"';
+      }).join(','))).join('\n');
+      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `land_price_table_${state.mode === '全球資產' ? 'global' : state.region}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('CSV 已匯出');
+    }
+
+    render();
+  </script>
+</body>
+</html>
